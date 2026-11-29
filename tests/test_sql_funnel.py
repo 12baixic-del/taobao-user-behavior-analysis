@@ -101,7 +101,7 @@ class TestSqlSequentialFunnel(unittest.TestCase):
 
     def test_q2_coverage_restricted_to_pv_users(self):
         rows = self.conn.execute(
-            QUERIES["Q2：覆盖漏斗各环节人数与转化率（口径 A）"]).fetchall()
+            QUERIES["Q2：浏览用户的行为覆盖"]).fetchall()
         got = {r[0]: (r[1], r[2], r[3]) for r in rows}
         # users：U6（无 pv）不计入；behaviors：全样本事件次数，U6 的事件仍计入。
         self.assertEqual(got["pv"], (5, 5, 1.0))
@@ -111,7 +111,7 @@ class TestSqlSequentialFunnel(unittest.TestCase):
         self.assertEqual(got["buy"], (5, 6, 1.0))
 
     def test_q3_same_second_reverse_order_and_cross_item(self):
-        rows = self.conn.execute(QUERIES["Q3：时序漏斗 pv → 意向 → 购买（口径 B）"]).fetchall()
+        rows = self.conn.execute(QUERIES["Q3：样本用户时序路径，允许同秒"]).fetchall()
         got = {r[0]: r[1] for r in rows}
         # U1 (cross-item) + U2 (same-second) in path; U3/U4 reverse-order out.
         self.assertEqual(got["pv"], 5)
@@ -120,14 +120,14 @@ class TestSqlSequentialFunnel(unittest.TestCase):
 
     def test_q9_strict_vs_loose_caliber(self):
         rows = self.conn.execute(
-            QUERIES["Q9：意向到购买——两种口径对照"]).fetchall()
+            QUERIES["Q9：意向到购买的两种口径"]).fetchall()
         got = {r[0]: (r[1], r[2], r[3]) for r in rows}
         self.assertEqual(got["strict_seq"], (3, 2, 0.6667))
         self.assertEqual(got["any_intent"], (5, 5, 1.0))
 
     def test_q9b_non_path_split(self):
         rows = self.conn.execute(
-            QUERIES["Q9b：未满足完整时序路径的购买用户分流（1,510 人）"]).fetchall()
+            QUERIES["Q9b：未满足完整时序路径的购买用户分流"]).fetchall()
         got = {r[0]: r[1] for r in rows}
         # U5 has no intent record; U3/U4/U6 have intent but wrong order.
         self.assertEqual(got["no_intent_buyers"], 1)

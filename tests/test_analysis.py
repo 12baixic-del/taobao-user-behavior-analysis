@@ -76,7 +76,7 @@ class TestCleaningStreamingAndTimezone(unittest.TestCase):
             self.assertTrue(res.empty)
 
     def test_stream_adaptive_threshold_preserves_full_user_sequences(self):
-        """第五阶段回归测试：触发 high_water 阈值收紧时，仍完整保留入选 user_id 的全部行为记录。"""
+        """回归测试：触发 high_water 阈值收紧时，仍完整保留入选 user_id 的全部行为记录。"""
         rows = []
         # 80 名用户各 5 条行为记录（共 400 行），刻意交错分布在不同 chunk 中
         for step in range(5):
@@ -99,7 +99,7 @@ class TestCleaningStreamingAndTimezone(unittest.TestCase):
             )
 
     def test_stream_dirty_rows_and_skewed_single_user_safe(self):
-        """第五阶段边界测试：脏行(缺失/非数字)容错 + 单一大户极端倾斜不删空不崩溃。"""
+        """边界测试：脏行(缺失/非数字)容错 + 单一大户极端倾斜不删空不崩溃。"""
         rows = [
             ("", 101, 10, "pv", 1511568000),        # 缺失 user_id
             ("bad", 102, 10, "pv", 1511568000),     # 非法 user_id
@@ -124,7 +124,7 @@ class TestCleaningStreamingAndTimezone(unittest.TestCase):
                 self.assertEqual(len(grp), expected_cnt)
 
     def test_stream_invalid_params_and_zero_target(self):
-        """第五阶段边界测试：target_rows<=0 返回空表，chunksize<=0 显式报错。"""
+        """边界测试：target_rows<=0 返回空表，chunksize<=0 显式报错。"""
         with tempfile.TemporaryDirectory() as tmp:
             csv_path = Path(tmp) / "UserBehavior.csv"
             pd.DataFrame([(1, 10, 1, "pv", 1511568000)]).to_csv(csv_path, header=False, index=False)
@@ -241,8 +241,7 @@ class TestDualFunnelsAndSafety(unittest.TestCase):
         U1/U2: pv+cart+buy；U3: buy→pv→cart；U4: fav→pv→buy；
         U5: pv+buy（无意向）；U6: cart+buy（无 pv）。
         真实样本对照：45 名无浏览用户（35 人购买、42 人加购、24 人收藏）
-        被排除后，购买覆盖率由 68.4%（6,846/10,008）修正为 68.1%
-        （6,811/10,008）。
+        有浏览记录的购买者才纳入该覆盖率。
         """
         df = pd.DataFrame([
             (1, "pv", pd.Timestamp("2017-12-01 10:00:00")),

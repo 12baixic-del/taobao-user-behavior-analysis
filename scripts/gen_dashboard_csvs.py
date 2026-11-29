@@ -1,40 +1,11 @@
-"""Generate small committed CSVs for the dashboard (T1-4 remediation).
-
-Reads outputs/taobao_clean_sample.csv (local only, gitignored) and writes:
-  - outputs/top_categories.csv       (Top 10 by PV; same numbers as sql Q6)
-  - outputs/funnel_nonpath_split.csv (Q9b: 767 no-intent / 743 wrong-order)
-  - outputs/funnel_nonpath_totals.csv (round-3 P0: buyer populations for
-    the non-path share denominator)
-  - outputs/funnel_cross_item.csv    (sequential-path buyers split by
-    whether they bought an item they had shown intent for BEFORE buying
-    it — time-aware, all window events, round-3 P1 + Codex review)
-  - outputs/dataset_summary.csv      (dataset facts the dashboard renders:
-    full-file counts, sample counts, window, R=5 share, risk users)
-Run once after each recompute; the dashboard reads these files, never the
-71MB sample, so it works on a fresh clone.
-"""
+"""从本地整群样本生成类目汇总、非路径分流与同商品核对表。"""
 import pandas as pd
 
 SAMPLE = "outputs/taobao_clean_sample.csv"
-# Full-file facts, verified in data/raw/DATA_VERIFICATION.md (Kaggle mirror
-# of the Tianchi 649 file, 100,150,807 rows). Stable dataset constants.
-FULL_ROWS = 100_150_807
-FULL_USERS = 987_994
-OBSERVE_DATE = pd.Timestamp("2017-12-03")
 
 
 def compute_nonpath(df):
-    """Q9b non-path split plus buyer-population totals (round-3 P0).
-
-    Returns (split_df, totals, sub, sub2, seq_buyers). totals holds:
-      total_buy_users (6,846), pv_buy_users (6,811), nonpath_total (1,510),
-      nonpath_pv_users (1,475), nonpath_no_pv_users (35),
-      nonpath_share_all (22.1%), nonpath_share_pv (21.7%).
-    The dashboard share MUST use nonpath_share_all: the numerator counts
-    all buyers, so the denominator must too.
-    sub/sub2 are the path-filtered event sets (intent at/after first PV,
-    buys at/after first intent) used ONLY for the user-level path.
-    """
+    """计算用户级非路径分流。全体购买用户分母包含无浏览记录的买家。"""
     pv_first = df[df.behavior_type == "pv"].groupby("user_id")["datetime"].min()
     sub = df[df.behavior_type.isin(["cart", "fav"])].merge(
         pv_first.rename("t_pv"), left_on="user_id", right_index=True)
@@ -72,7 +43,7 @@ def compute_nonpath(df):
 
 
 def classify_cross_item(intent_events, buy_events, seq_buyers):
-    """Time-aware cross-item classification (round-3 P1 + Codex review).
+    """Time-aware cross-item classification.
 
     intent_events: ALL cart/fav events in the window (columns user_id,
       item_id, datetime). buy_events: ALL buy events in the window.
@@ -143,43 +114,6 @@ def classify_cross_item(intent_events, buy_events, seq_buyers):
     return cross, diagnostics
 
 
-def compute_dataset_summary(df):
-    """Dataset facts the dashboard renders (Codex review finding 2).
-
-    Full-file counts are stable facts from data/raw/DATA_VERIFICATION.md;
-    everything else is computed from the sample here. R bins and the risk
-    rule replicate notebooks/02_funnel_rfm_analysis.py (observe date
-    2017-12-03; R_score 5 <=> days_since_last_active <= 1; risk segment
-    <=> buy_count >= 2 and R_score <= 3, i.e. days >= 4).
-    Returns a metric/value/source DataFrame.
-    """
-    sample_users = int(df["user_id"].nunique())
-    sample_rows = int(len(df))
-    last = df.groupby("user_id")["datetime"].max()
-    days = (OBSERVE_DATE.normalize() - last.dt.normalize()).dt.days.clip(lower=0)
-    r5_share = round(float((days <= 1).mean()), 6)
-    buys = (df[df.behavior_type == "buy"].groupby("user_id").size()
-            .reindex(days.index, fill_value=0))
-    risk_users = int(((buys >= 2) & (days >= 4)).sum())
-    rows = [
-        ("full_rows", FULL_ROWS, "data/raw/DATA_VERIFICATION.md"),
-        ("full_users", FULL_USERS, "data/raw/DATA_VERIFICATION.md"),
-        ("sample_users", sample_users, "computed from sample"),
-        ("sample_rows", sample_rows, "computed from sample"),
-        ("sample_share", round(sample_users / FULL_USERS, 6),
-         "sample_users / full_users"),
-        ("window_start", df["datetime"].min().date().isoformat(),
-         "computed from sample"),
-        ("window_end", df["datetime"].max().date().isoformat(),
-         "computed from sample"),
-        ("r5_share", r5_share,
-         "notebooks/02 R bins, observe 2017-12-03"),
-        ("risk_users", risk_users,
-         "notebooks/02 risk rule: buys>=2 and R<=3"),
-    ]
-    return pd.DataFrame(rows, columns=["metric", "value", "source"])
-
-
 def main():
     df = pd.read_csv(SAMPLE, usecols=["user_id", "item_id", "category_id",
                                        "behavior_type", "datetime"])
@@ -203,7 +137,7 @@ def main():
     top.to_csv("outputs/top_categories.csv", index=False)
     print("top_categories.csv:"); print(top.to_string(index=False))
 
-    # --- Non-path split (Q9b) + totals (round-3 P0) ---
+    # --- Non-path split (Q9b) + totals ---
     split, totals, sub, sub2, seq_buyers = compute_nonpath(df)
     split.to_csv("outputs/funnel_nonpath_split.csv", index=False)
     pd.DataFrame([totals]).to_csv("outputs/funnel_nonpath_totals.csv",
@@ -212,7 +146,7 @@ def main():
     print("\nfunnel_nonpath_totals.csv:"); print(pd.DataFrame([totals])
                                                  .to_string(index=False))
 
-    # --- Cross-item scope (round-3 P1, all window events) ---
+    # --- Cross-item scope (all window events) ---
     intent_all = df[df.behavior_type.isin(["cart", "fav"])]
     buy_all = df[df.behavior_type == "buy"]
     cross, diag = classify_cross_item(intent_all, buy_all, seq_buyers)
@@ -223,10 +157,6 @@ def main():
     print(f"same-second (user, item) pairs: {diag['same_second_pairs']}; "
           f"users flipping under <= rule: {diag['users_flipping_under_loose']}")
 
-    # --- Dataset summary (Codex review finding 2) ---
-    summary = compute_dataset_summary(df)
-    summary.to_csv("outputs/dataset_summary.csv", index=False)
-    print("\ndataset_summary.csv:"); print(summary.to_string(index=False))
 
 
 if __name__ == "__main__":

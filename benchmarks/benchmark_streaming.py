@@ -1,4 +1,4 @@
-"""第五阶段公平基准测试与分级压测脚本（10万 / 100万 / 1000万行合成数据）。"""
+"""整群抽样方法对照与分级基准测试（10 万、100 万和 1,000 万行合成数据）。"""
 
 from __future__ import annotations
 
@@ -59,8 +59,8 @@ def generate_synthetic_csv(csv_path: Path, n_rows: int, seed: int = 42, chunk_ro
         remaining -= cur
 
 
-def phase4_two_pass_stream(csv_path: Path, target_rows: int = 50_000, seed: int = 42, chunksize: int = 100_000) -> pd.DataFrame:
-    """复现第四阶段的两遍流式 + crc32 逐元素抽样，用于公平对比。"""
+def two_pass_stream(csv_path: Path, target_rows: int = 50_000, seed: int = 42, chunksize: int = 100_000) -> pd.DataFrame:
+    """按用户使用 CRC32 进行两遍流式抽样，作为对照。"""
     pass1_chunks = []
     total_valid = 0
     for chunk in pd.read_csv(
@@ -114,9 +114,9 @@ def run_worker(mode: str, csv_path: str, target_rows: int, chunksize: int) -> di
         raw = pd.read_csv(p, names=eda.COLUMNS, header=None, dtype=eda.READ_DTYPES)
         cleaned = eda.clean_behavior_df(raw, verbose=False)
         res = eda.sample_by_user_id(cleaned, target_rows=target_rows, seed=42, verbose=False)
-    elif mode == "phase4_twopass":
-        res = phase4_two_pass_stream(p, target_rows=target_rows, seed=42, chunksize=chunksize)
-    elif mode == "phase5_singlepass":
+    elif mode == "two_pass_stream":
+        res = two_pass_stream(p, target_rows=target_rows, seed=42, chunksize=chunksize)
+    elif mode == "single_pass_stream":
         res = eda.stream_clean_and_sample(p, target_rows=target_rows, seed=42, chunksize=chunksize, verbose=False)
     else:
         raise ValueError(f"Unknown mode: {mode}")
@@ -196,7 +196,7 @@ def main() -> None:
         # 1. 10 万行公平基准（3 种方法，各重复 3 次，独立子进程）
         csv_100k = tmp_dir / "synth_100k.csv"
         generate_synthetic_csv(csv_100k, 100_000, seed=42)
-        for mode in ("legacy_full", "phase4_twopass", "phase5_singlepass"):
+        for mode in ("legacy_full", "two_pass_stream", "single_pass_stream"):
             runs = [invoke_subprocess(mode, csv_100k, target_rows=20_000, chunksize=50_000) for _ in range(3)]
             results["fair_comparison_100k"][mode] = {
                 "runs": runs,
@@ -205,21 +205,21 @@ def main() -> None:
                 "avg_delta_peak_mb": round(sum(r["delta_peak_mb"] for r in runs) / 3, 2),
             }
 
-        # 核对 legacy_full 与 phase5_singlepass 在 100k 上的抽样规模接近度与用户记录 100% 完整性
+        # 核对 legacy_full 与 single_pass_stream 在 100k 上的抽样规模接近度与用户记录 100% 完整性
         legacy_df = eda.sample_by_user_id(
             eda.clean_behavior_df(pd.read_csv(csv_100k, names=eda.COLUMNS, header=None, dtype=eda.READ_DTYPES), verbose=False),
             target_rows=20_000, seed=42, verbose=False,
         )
-        p5_df = eda.stream_clean_and_sample(csv_100k, target_rows=20_000, seed=42, chunksize=50_000, verbose=False)
+        single_pass_df = eda.stream_clean_and_sample(csv_100k, target_rows=20_000, seed=42, chunksize=50_000, verbose=False)
         results["sampling_comparison_100k"] = {
             "legacy_rows": len(legacy_df),
-            "phase5_rows": len(p5_df),
+            "single_pass_rows": len(single_pass_df),
             "legacy_users": int(legacy_df["user_id"].nunique()),
-            "phase5_users": int(p5_df["user_id"].nunique()),
-            "all_users_100pct_complete": verify_user_completeness(csv_100k, p5_df)[0],
+            "single_pass_users": int(single_pass_df["user_id"].nunique()),
+            "all_users_100pct_complete": verify_user_completeness(csv_100k, single_pass_df)[0],
         }
 
-        # 2. 分级压测：10 万、100 万、1000 万行（在 100 万行额外对比 phase4_twopass）
+        # 2. 分级压测：10 万、100 万、1000 万行（在 100 万行额外对比 two_pass_stream）
         for n_rows in (100_000, 1_000_000, 10_000_000):
             csv_path = tmp_dir / f"synth_{n_rows}.csv"
             t_gen0 = time.perf_counter()
@@ -227,9 +227,9 @@ def main() -> None:
             gen_s = round(time.perf_counter() - t_gen0, 2)
             file_mb = round(csv_path.stat().st_size / (1024 * 1024), 2)
 
-            run_info = invoke_subprocess("phase5_singlepass", csv_path, target_rows=100_000, chunksize=500_000)
-            p4_info = (
-                invoke_subprocess("phase4_twopass", csv_path, target_rows=100_000, chunksize=500_000)
+            run_info = invoke_subprocess("single_pass_stream", csv_path, target_rows=100_000, chunksize=500_000)
+            two_pass_info = (
+                invoke_subprocess("two_pass_stream", csv_path, target_rows=100_000, chunksize=500_000)
                 if n_rows == 1_000_000
                 else None
             )
@@ -244,12 +244,12 @@ def main() -> None:
                 "all_selected_users_complete": complete_ok,
                 "completeness_diff_rows": diff_rows,
             }
-            if p4_info is not None:
-                entry["phase4_twopass_baseline"] = p4_info
+            if two_pass_info is not None:
+                entry["two_pass_stream_baseline"] = two_pass_info
             results["tiered_scale_tests"].append(entry)
             csv_path.unlink(missing_ok=True)
 
-    out_json = ROOT / "benchmark_phase5_results.json"
+    out_json = ROOT / "streaming_benchmark_results.json"
     out_json.write_text(json.dumps(results, indent=2, ensure_ascii=False), encoding="utf-8")
     print(f"Benchmark finished. Saved to {out_json}")
     print(json.dumps(results, indent=2, ensure_ascii=False))

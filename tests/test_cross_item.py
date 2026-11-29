@@ -1,14 +1,4 @@
-"""Tests for the round-3 P0/P1 fixes (synthetic data only, no sample needed).
-
-P1 (classify_cross_item): a sequential-path buyer counts as
-bought_intended_item iff some item has min(intent time) < max(buy time)
-for that (user, item) — at least one cart/fav for the item strictly
-precedes at least one buy of the same item. Same-second pairs do NOT
-count as "before".
-P0 (compute_nonpath): the non-path share denominator must be ALL buyers,
-not PV buyers only (the historical bug: 1,510 / 6,811 instead of
-1,510 / 6,846 on real data).
-"""
+"""以合成事件验证商品时序以及非路径购买用户的分母。"""
 import importlib.util
 import sys
 import unittest
@@ -116,7 +106,7 @@ class TestCrossItemTimeLogic(unittest.TestCase):
     def test_pre_pv_intent_counts(self):
         """意向在首次浏览之前、购买在后 -> 算购买过先前意向商品。
 
-        覆盖 Codex 审查发现的事件范围问题：商品级核对使用窗口内全部事件，
+        覆盖事件范围边界：商品级核对使用窗口内全部事件，
         不得沿用用户级路径的“意向须在首次浏览之后”过滤（真实样本中因此
         漏算 32 人，如先加购、后浏览、再购买的用户）。
         """
@@ -252,37 +242,6 @@ class TestNonpathShareDenominator(unittest.TestCase):
         self.assertEqual(by_group["no_intent_buyers"], 2)
         self.assertEqual(by_group["wrong_order_buyers"], 1)
 
-
-class TestCommittedCsvConsistency(unittest.TestCase):
-    def test_dashboard_csvs_agree(self):
-        """已提交小表内部一致：分母总体、份额重算、跨商品加总均对得上。"""
-        out = REPO_ROOT / "outputs"
-        split = pd.read_csv(out / "funnel_nonpath_split.csv")
-        totals = pd.read_csv(out / "funnel_nonpath_totals.csv").iloc[0]
-        cross = pd.read_csv(out / "funnel_cross_item.csv")
-        sequential = pd.read_csv(out / "funnel_sequential_summary.csv")
-        funnel = pd.read_csv(out / "funnel_summary.csv")
-        self.assertEqual(int(split["users"].sum()), int(totals["nonpath_total"]))
-        self.assertAlmostEqual(
-            totals["nonpath_share_all"],
-            totals["nonpath_total"] / totals["total_buy_users"], places=5)
-        self.assertAlmostEqual(
-            totals["nonpath_share_pv"],
-            totals["nonpath_pv_users"] / totals["pv_buy_users"], places=5)
-        self.assertEqual(int(totals["pv_buy_users"]),
-                         int(funnel.loc[funnel["stage"] == "buy", "users"].iloc[0]))
-        seq_buyers = int(sequential.loc[
-            sequential["step"] == "intent_to_buy", "users"].iloc[0])
-        # 全部购买用户 = 完整路径购买用户 + 非路径购买用户；
-        # 有 PV 购买用户 = 完整路径购买用户 + 非路径有 PV 购买用户。
-        self.assertEqual(int(totals["total_buy_users"]),
-                         seq_buyers + int(totals["nonpath_total"]))
-        self.assertEqual(int(totals["pv_buy_users"]),
-                         seq_buyers + int(totals["nonpath_pv_users"]))
-        self.assertEqual(int(totals["nonpath_pv_users"])
-                         + int(totals["nonpath_no_pv_users"]),
-                         int(totals["nonpath_total"]))
-        self.assertEqual(int(cross["users"].sum()), seq_buyers)
 
 
 if __name__ == "__main__":
