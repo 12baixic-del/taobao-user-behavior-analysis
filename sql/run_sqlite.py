@@ -1,9 +1,9 @@
-"""T1-3 runner: load the sampled CSV into SQLite (stdlib only) and run sql/queries.sql.
+"""SQLite runner: load the sampled CSV into SQLite (stdlib only) and run sql/queries.sql.
 
 Usage (from the repo root):
     python sql/run_sqlite.py
 
-- Reads outputs/taobao_clean_sample.csv (1,009,774 rows, 10,053 users).
+- Reads outputs/taobao_clean_sample.csv.
 - Builds an in-memory SQLite table `sample` with the CSV columns.
 - Splits sql/queries.sql on statement boundaries (full-line `--` comments
   stripped first; no semicolons appear inside string literals) and prints

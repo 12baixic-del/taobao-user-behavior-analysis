@@ -1,27 +1,26 @@
-# 原始大型数据集与压缩包（不入库）
-data/raw/
-data/*.zip
-data/*.csv
-*.csv.gz
+# 本地数据、分析结果及派生资源
+/data/raw/
+/data/*.csv
+/data/*.zip
+/data/*.parquet
+/data/*.7z
+/data/*.gz
+/outputs/
+/docs/assets/
+/.analysis-cache/
+/interview-private/
+/benchmarks/streaming_benchmark_results.json
+/benchmarks/tmp*
 UserBehavior.csv
+*.csv.gz
 
-# 清洗后抽样数据及用户级明细分表（文件较大，仅保留汇总表与图表）
-outputs/taobao_clean_sample.csv
-outputs/rfm_users.csv
-
-# 基准测试临时文件
-benchmarks/tmp*
-
-# Python 缓存与虚拟环境
+# Python 及本地配置
 __pycache__/
 *.py[cod]
-*$py.class
 .venv/
 venv/
 env/
 .pytest_cache/
-
-# 密钥、环境变量与本机/IDE 路径配置
 .env
 .env.*
 *.key
@@ -29,7 +28,5 @@ env/
 .vscode/
 .idea/
 .worktrees/
-
-# 系统文件
 .DS_Store
 Thumbs.db

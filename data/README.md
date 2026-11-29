@@ -1,37 +1,21 @@
-# 数据怎么下载
+# 数据来源与数据字典
 
-数据不放在仓库里，得自己下。
+数据来自阿里云天池公开研究数据集 649，淘宝用户购物行为数据。文件名为 `UserBehavior.csv`，无表头。将 CSV 放到 `data/raw/`，或在命令行传入 `--input`。本项目的原始文件和行级数据仅供本地复现。 [天池数据集](https://tianchi.aliyun.com/dataset/649)
 
-数据集是天池 649，淘宝用户行为数据，链接：https://tianchi.aliyun.com/dataset/649
+既有项目记录本地原始文件来自 [Kaggle 镜像](https://www.kaggle.com/datasets/marwa80/userbehavior)，以原始规模、行为分布和文件指纹识别该副本。完整副本的 SHA-256 为 `46fdd7d389c1ddc7922eb7d9014af5573a4a3045da28c6c46197636873d8f1a9`。下方记录数据条款与发布边界。
 
-987,994 名用户，100,150,807 条行为记录，2017-11-25 到 2017-12-03。文件是 `UserBehavior.csv`，大概 1 亿行，解压后 3-4 GB，记得留磁盘空间。
+## 数据许可与项目代码
 
-字段就 5 列：`user_id`、`item_id`、`category_id`、`behavior_type`（pv / buy / cart / fav）、`timestamp`（秒级时间戳）。许可 CC BY-NC-SA 4.0，只能学习用，不能商用。
+天池 649 的数据集正文标注 **CC BY-NC-SA 4.0** 并链接至该许可。页首许可标签同样含有 NC，但链接指向 **CC BY-SA 4.0**。天池平台服务协议第 6.3.13 条规定下载数据用于科研和学习，限制数据、研究成果和产出物的出售、转让及商业活动，并要求公开引用标明出处。公开仓库提供源代码和方法说明。原始数据、聚合统计、衍生图表和网页仅保存在本地。 [天池数据集](https://tianchi.aliyun.com/dataset/649) · [天池平台服务协议](https://terms.aliyun.com/legal-agreement/terms/suit_bu1_ali_cloud/suit_bu1_ali_cloud201811161413_63039.html)
 
-## 下载
+数据来源署名为阿里巴巴提供的 User Behavior Data from Taobao for Recommendation（阿里云天池 649）。本项目对数据执行了筛选、去重和聚合。若确认适用 CC BY-NC-SA 4.0，公开分享受该许可覆盖的材料时须保留署名及许可链接、注明修改，并对适用的改编材料按相同或兼容许可共享。数据条款与项目代码的许可分别适用，仓库目前未声明独立的代码许可。 [CC BY-NC-SA 4.0 正文](https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode.en)
 
-1. 打开上面那个天池链接，用淘宝账号登录，没有就先注册一个。
-2. 点下载，解压后把 `UserBehavior.csv` 放到 `data/raw/`。
-3. 文件挺大的，下载要一阵子，别中途关浏览器。
+| 列顺序 | 原始字段 | 清洗后类型 | 含义与校验 |
+| --- | --- | --- | --- |
+| 1 | `user_id` | BIGINT | 匿名用户 ID，正整数 |
+| 2 | `item_id` | BIGINT | 匿名商品 ID，正整数 |
+| 3 | `category_id` | BIGINT | 匿名商品类目 ID，正整数。源数据无类目名称 |
+| 4 | `behavior_type` | VARCHAR | `pv` 浏览、`fav` 收藏、`cart` 加购、`buy` 购买。SQL 命名为 `behavior` |
+| 5 | `timestamp` | BIGINT | Unix 秒，SQL 命名为 `epoch`。依 UTC+8 派生观测日期和小时 |
 
-## 抽样
-
-原始文件 1 亿行，直接全量读很慢，内存也不够。`notebooks/01_data_cleaning_eda.py` 会先读入、清洗，再用固定种子 42 抽大概 1,000,000 行做后面的分析。报告里写数字的时候要写明是抽样约 100 万行，别写成全量 1 亿行的数。
-
-电脑内存小的话（8 GB 以下），可以先只取前 1,000,000 行练手，在脚本里把抽样数改小就行，改完记得在报告里写改后的行数。
-
-## 下完检查一下
-
-`data/raw/` 里应该有这个文件：
-
-```text
-UserBehavior.csv
-```
-
-然后回项目根目录跑：
-
-```bash
-python notebooks/01_data_cleaning_eda.py
-```
-
-脚本会先打印原始行数、清洗掉了多少超范围时间戳、抽样后剩多少行，再出每天的 PV/UV、行为分布、类目 Top 和小时趋势图。
+窗内规则为北京时间 2017-11-25（含）至 2017-12-04（不含）。行级字段全同视为完全重复。购买是日志事件，字段不含订单、价格、数量或金额。 [指标口径](../sql/README.md) · [清洗 SQL](../sql/clean_events.sql)
