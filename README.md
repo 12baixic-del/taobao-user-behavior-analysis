@@ -30,3 +30,8 @@ python scripts/verify_full_pandas.py data/raw/UserBehavior.csv outputs/full .ana
 ```
 
 结果写入本地 `outputs/full/`。内存和线程可用 `--memory`、`--threads` 调整。独立验证只面向 [数据说明](data/README.md) 中列出的完整副本。
+
+
+## License
+
+MIT 许可证仅适用于本仓库中有权按 MIT 授权的项目代码，见 LICENSE 文件。数据集的原有授权、来源和使用限制保持不变，详见 data/README.md 的数据来源与数据许可说明：数据集为阿里云天池 649 数据集，原始数据仅供本地复现，不随本仓库上传。
