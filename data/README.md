@@ -6,9 +6,9 @@
 
 ## 数据许可与项目代码
 
-天池 649 的数据集正文标注 **CC BY-NC-SA 4.0** 并链接至该许可。页首许可标签同样含有 NC，但链接指向 **CC BY-SA 4.0**。天池平台服务协议第 6.3.13 条规定下载数据用于科研和学习，限制数据、研究成果和产出物的出售、转让及商业活动，并要求公开引用标明出处。公开仓库提供源代码和方法说明。原始数据、聚合统计、衍生图表和网页仅保存在本地。 [天池数据集](https://tianchi.aliyun.com/dataset/649) · [天池平台服务协议](https://terms.aliyun.com/legal-agreement/terms/suit_bu1_ali_cloud/suit_bu1_ali_cloud201811161413_63039.html)
+天池 649 的数据集正文（第 4 节“遵循协议”）标注 **CC BY-NC-SA 4.0** 并链接至该许可（2026-12-02 在数据集页面核实）。页首许可标签文字为 CC-BY-SA-NC 4.0，但其链接指向 **CC BY-SA 4.0**，属页面显示不一致；执行时按两者中更严格的 CC BY-NC-SA 4.0 处理。天池平台服务协议第 6.3.13 条规定下载数据用于科研和学习，限制数据、研究成果和产出物的出售、转让及商业活动，并要求公开引用标明出处。公开仓库提供源代码和方法说明。原始数据、聚合统计、衍生图表和网页仅保存在本地。 [天池数据集](https://tianchi.aliyun.com/dataset/649) · [天池平台服务协议](https://terms.aliyun.com/legal-agreement/terms/suit_bu1_ali_cloud/suit_bu1_ali_cloud201811161413_63039.html)
 
-数据来源署名为阿里巴巴提供的 User Behavior Data from Taobao for Recommendation（阿里云天池 649）。本项目对数据执行了筛选、去重和聚合。若确认适用 CC BY-NC-SA 4.0，公开分享受该许可覆盖的材料时须保留署名及许可链接、注明修改，并对适用的改编材料按相同或兼容许可共享。数据条款与项目代码的许可分别适用，仓库目前未声明独立的代码许可。 [CC BY-NC-SA 4.0 正文](https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode.en)
+数据来源署名为阿里巴巴提供的 User Behavior Data from Taobao for Recommendation（阿里云天池 649）。本项目对数据执行了筛选、去重和聚合。数据集适用 CC BY-NC-SA 4.0，公开分享受该许可覆盖的材料时须保留署名及许可链接、注明修改，并对适用的改编材料按相同或兼容许可共享。项目代码适用 MIT 许可证，与数据集授权相互独立；MIT 许可证不扩大任何数据使用权限。 [CC BY-NC-SA 4.0 正文](https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode.en)
 
 | 列顺序 | 原始字段 | 清洗后类型 | 含义与校验 |
 | --- | --- | --- | --- |
